@@ -40,12 +40,14 @@ from .rigs import (
     scene_warnings,
     wire_values,
 )
+from .tone3000 import Tone3000
 
 mcp = MCPServer("headrush")
 client = HeadRushClient(
     host=os.environ.get("HEADRUSH_HOST", "headrushflexprime.local"),
     allow_writes=os.environ.get("HEADRUSH_ALLOW_WRITES") == "1",
 )
+tone3000 = Tone3000(client)
 _MIX = block_path("Mix")
 _GENERAL_SETTINGS = GENERAL_SETTINGS
 _LABEL_UPDATE_SECONDS = 1.0  # The pedal updates footswitch labels shortly after a write.
@@ -54,8 +56,8 @@ _SWITCH_TYPES = {0: "toggle", 1: "hold", 2: "scene"}
 _SCENE_SIDES = {0: "nochange", 1: "A", 2: "B"}
 _MODE_SCENE = 2
 
-# Hints for MCP clients, such as when to ask before a call. The pedal is a closed system, so
-# nothing is open-world. "Destructive" means a call can replace something with no undo.
+# Hints for MCP clients, such as when to ask before a call. "Destructive" means a call can
+# replace something with no undo. TONE3000 tools access an external service via the pedal.
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 _OVERWRITES = ToolAnnotations(destructive_hint=True, idempotent_hint=True, open_world_hint=False)
 _CHANGES = ToolAnnotations(destructive_hint=True, idempotent_hint=False, open_world_hint=False)
@@ -150,6 +152,34 @@ def find_models(
     Trust `inspired_by` only as far as `notes` says, and never guess it for an unknown model.
     """
     return _find_models(client, query, kind, category, limit)
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True))
+def list_tone3000_models(tone_url: str) -> dict[str, Any]:
+    """List NAM A1 and A2 captures for a TONE3000 tone link using the pedal's sign-in.
+
+    Show the choices with their model IDs so the user can select a capture to download.
+    """
+    return tone3000.list_models(tone_url)
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True
+    )
+)
+def download_tone3000_model(
+    tone_url: str, model_id: int, retry_unconfirmed: bool = False,
+) -> dict[str, Any]:
+    """Download one TONE3000 NAM capture to the pedal after the user requests it.
+
+    Use a model ID selected by the user from list_tone3000_models for this tone. The result
+    gives the verified file path when confirmed. An unconfirmed result can be checked with
+    the same call without resubmitting the download in this server session. Set
+    retry_unconfirmed only when the user explicitly requests another attempt. The server
+    checks for the previous file first and submits a request only if it is still missing.
+    """
+    return tone3000.download(tone_url, model_id, retry_unconfirmed)
 
 
 @mcp.tool(annotations=_READ)
