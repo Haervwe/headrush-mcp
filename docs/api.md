@@ -121,6 +121,14 @@ The editor saves Tone3000 downloads to `Neural Amp Modeler/Tone 3000`, and HeadR
 
 `/Evil/API/Blocks/categoryOfBlock` returns a block's category, or an empty string for second instances and a few others.
 
+### TONE3000 import
+
+The official HeadRush Remote bundle uses `/Evil/API/Tone3000`. The user signs in to TONE3000 from HeadRush Cloud. The pedal reports this session as `isLoggedIn`. Its existing session was sufficient for listing models from this server on a Flex Prime running `5.2.0.2a405ee`. [HeadRush firmware downloads](https://www.headrushfx.com/downloads), [Flex Prime User Guide, p. 56](https://cdn.inmusicbrands.com/Software/SGEE/52/HeadRush%20Flex%20Prime%20-%20User%20Guide%20-%20v5.2.0.pdf#page=56)
+
+- `fetchModels` takes one argument, a JSON string containing `toneId` and `architecture`. The editor calls it once for A1 (`1`) and once for A2 (`2`). The reply's `methodReturnValue` is a JSON string with `success` and a list in `result`, whose rows include `id`, `name` and `url`. A live Flex Prime also returned WAV entries for an IR tone under both architecture filters, so the server only lists HTTPS TONE3000 model URLs ending in `.nam`. The public TONE3000 API also makes individual model URLs available in its model list. [TONE3000 API, List Models](https://www.tone3000.com/api#list-models)
+- `downloadModelToDevice` takes `[modelId, modelUrl, filenameStem]`. The editor takes the URL from the chosen row. The schema declares a string result and the editor parses its JSON `success` flag. The download dialog closes immediately after dispatch.
+- The MCP server includes the model ID in the destination filename and uses `FileAccess/ls` with `["Neural Amp Modeler/Tone 3000", 9]` both before and after the request. Confirmation means the expected filename appeared in that listing. Explicitly rejected requests return an error. When the request or the file check is inconclusive, the server keeps the expected filename in memory. A repeated call checks for that file. An explicit `retry_unconfirmed=true` permits another request after a fresh listing shows the file is absent. On a Flex Prime running `5.2.0.2a405ee`, the earlier filename format was used to verify an A2 import and its discovery with `find_models(kind="nam")`.
+
 ## Building a rig
 
 The editor does this with plain property writes:

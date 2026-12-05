@@ -68,6 +68,7 @@ It talks to the Remote Editor built into the pedal, over your home network. It r
 | `get_footswitch_settings` | Global tuner, looper and auto-assign settings |
 | `get_rig_spec_format` | The `create_rig` spec format, also available as a resource |
 | `find_models` | Search blocks, models and installed files by name or by the gear they're inspired by ([details](#finding-models)) |
+| `list_tone3000_models` | List the NAM captures available for a TONE3000 link |
 | `list_blocks`, `list_block_presets` | Available blocks and their presets |
 | `get_block`, `describe_block` | A block's values, as 0-1 or as shown on the pedal, and its parameter schema |
 | `list_routings` | Signal routings and their slot layouts |
@@ -84,6 +85,7 @@ It talks to the Remote Editor built into the pedal, over your home network. It r
 | `create_rig` | Build, verify and save a rig from a [spec](src/headrush_mcp/rig-specs.md) | Yes, as a new rig |
 | `save_rig_as_new` | Save under a new name | Yes, as a new rig |
 | `save_loaded_rig` | Overwrite the loaded rig's saved copy | **Yes, overwrites** |
+| `download_tone3000_model` | Download one selected NAM capture from TONE3000 to the pedal | Yes, as a NAM file |
 
 ## Finding models
 
@@ -94,12 +96,21 @@ Block names don't always say what they are, so `find_models` lets your assistant
 
 Anything the catalog doesn't know, like a capture from Tone3000, is still listed, but with `inspired_by` empty. Files are only identified by name, so name them well if you want to search for them. If the pedal isn't reachable, the catalog still answers, with `installed` unknown.
 
+## Importing a TONE3000 capture
+
+1. Sign in to TONE3000 through HeadRush Cloud on the pedal or in HeadRush Remote. The MCP server uses that session. [Flex Prime User Guide, p. 56](https://cdn.inmusicbrands.com/Software/SGEE/52/HeadRush%20Flex%20Prime%20-%20User%20Guide%20-%20v5.2.0.pdf#page=56)
+2. Give your assistant a TONE3000 tone link. `list_tone3000_models(tone_url=...)` lists the NAM A1 and A2 choices with their model IDs.
+3. Choose a capture and ask to download it. With `HEADRUSH_ALLOW_WRITES=1`, `download_tone3000_model(tone_url=..., model_id=...)` requests that single file. New filenames include `[TONE3000 <model ID>]` to distinguish captures with the same name. The tool refuses an existing destination file.
+4. A confirmed result includes the filename and path as listed by the pedal. You can then find it with `find_models(kind="nam", query=...)`. To check an unconfirmed download, repeat the same call in the same server session. If you ask for another attempt, your assistant can set `retry_unconfirmed=true`. The server checks for the previous file first and sends another request only if the expected file is still absent.
+
+The download adds a library file independently of the loaded rig.
+
 ## Safety
 
 Write tools change the pedal immediately, so a rig can change while you're playing, and new settings can be loud. Keep your volume down when trying something new.
 
 - Writes are off until you enable them.
-- Only allowlisted device calls are possible. Deleting and renaming rigs, setlist changes and cloud actions aren't available, so do those on the pedal or in the Remote Editor.
+- Only allowlisted device calls are possible. Use the pedal or Remote Editor for deleting and renaming rigs, changing setlists and managing cloud accounts.
 - `load_rig` and `create_rig` are refused if the loaded rig has unsaved edits. The pedal doesn't flag edits made over its API, so the server also remembers its own until you save or load a rig. It forgets them when it restarts. Edits made on the pedal itself aren't flagged either (Flex Prime, firmware 5.2), so save those before asking your assistant to load or create a rig.
 - `save_rig_as_new` and `create_rig` are refused if the name already exists.
 - Those checks refuse if the pedal doesn't report what they need, such as after a firmware change.

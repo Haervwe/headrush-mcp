@@ -1,9 +1,8 @@
 """Guarded client for the pedal's undocumented HTTP API.
 
 All device access goes through this class. A POST method call can change the
-live device even when its name sounds harmless, so methods are allowlisted, and
-there is deliberately no way here to delete or use the cloud. The only way to
-overwrite a saved rig is save_loaded_rig, which must be given the loaded rig's name.
+live device even when its name sounds harmless, so methods are allowlisted.
+Overwriting a saved rig requires save_loaded_rig and the loaded rig's name.
 """
 
 from __future__ import annotations
@@ -25,6 +24,7 @@ RIG = "/Evil/Engine/Patch/Rig"
 FOOTSWITCH = "/Evil/Engine/FootSwitch"
 SAVE_DIALOG = "/Evil/API/RigSaveDialog"
 FILES = "/Evil/API/FileAccess"
+TONE3000 = "/Evil/API/Tone3000"
 GENERAL_SETTINGS = "/Evil/Engine/Settings/General"
 EMPTY_SLOT = "Empty Slot"
 _SAVE_CONFIRM_ATTEMPTS = 6
@@ -32,6 +32,7 @@ _SAVE_CONFIRM_SECONDS = 0.5
 
 READ_METHODS = {
     (FILES, "ls"),  # The official editor's file pickers use this to browse folders.
+    (TONE3000, "fetchModels"),  # The official editor lists the variants of a selected tone.
     (SETLISTS, "getSetlist"),
     (BLOCKS, "blockPresets"),
     (BLOCKS, "categoryBlocks"),
@@ -46,6 +47,7 @@ WRITE_METHODS = {
     (RIGS, "saveRig"),
     (RIGS, "loadRigConfirm"),
     (FOOTSWITCH, "createNewSceneState"),
+    (TONE3000, "downloadModelToDevice"),
 }
 
 _CHAIN_KEY = re.compile(r"^(ModuleType([1-9]|1[0-4])|Routing)$")
@@ -63,6 +65,7 @@ _BLOCK_PATH = re.compile(r"^/Evil/Engine/Patch/[\w\-'()]+$")
 _SCENE_FIRE_KEY = re.compile(r"^SceneActive[1-6]$")
 # Methods that leave the loaded rig matching a saved copy, or with nothing written yet.
 _CLEARS_EDITS = {(RIGS, "loadRigConfirm"), (RIGS, "makeNewRigConfirm"), (RIGS, "saveRig")}
+_MARKS_EDITS = {(FOOTSWITCH, "createNewSceneState")}
 
 
 class HeadRushError(ToolError):
@@ -178,8 +181,8 @@ class HeadRushClient:
         value = result.get("methodReturnValue") if isinstance(result, dict) else result
         if key in _CLEARS_EDITS and value is not False:
             self._edited_rig_id = None
-        elif key in WRITE_METHODS and key not in _CLEARS_EDITS and key != (RIGS, "saveRigAs"):
-            self._note_edit()  # Such as adding a scene state.
+        elif key in _MARKS_EDITS:
+            self._note_edit()
         return value
 
     def set_properties(self, path: str, values: dict[str, Any]) -> None:
